@@ -8,7 +8,6 @@ local defaults = {
     autoSellGreyItems = true,
     autoRepair = true,
     vignette = false,
-    neutralDecorations = false,
     fiveSecondRuleTimer = true,
     castCount = true,
     rangeTint = true,
@@ -41,6 +40,7 @@ local OBSOLETE_SETTINGS = {
     "classicDamageFont",
     "damageFont",
     "damageTextScale",
+    "neutralDecorations",
 }
 
 local WORLD_TEXT_SCALE_CVAR = "WorldTextScale"
@@ -120,9 +120,6 @@ local SECTIONS = {
             { "vignette", "Show Vignette Effect",
                 "Darkens the edges of the screen with a vignette overlay.",
                 function() ErzbaroneUI.Effects:UpdateVignette() end },
-            { "neutralDecorations", "Neutral Frame Artwork",
-                "Desaturates supported decorative Blizzard frame artwork to silver and grey. Applying this setting reloads the UI.",
-                kind = "neutralDecorations" },
         },
     },
     {
@@ -505,10 +502,6 @@ function ErzbaroneUI.Config:RegisterSettingsPanel()
     panel.name = "ErzbaroneUI"
 
     local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
-    local neutralSetting = Settings.RegisterAddOnSetting(category, "ERZBARONEUI_NEUTRAL_DECORATIONS",
-        "neutralDecorations", ErzbaroneUISettings, Settings.VarType.Boolean, "Neutral Frame Artwork", false)
-    neutralSetting:SetCommitFlags(Settings.CommitFlag.Apply, Settings.CommitFlag.UIReload)
-
     local scroll = CreateFrame("ScrollFrame", "ErzbaroneUISettingsScrollFrame", panel, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", panel, "TOPLEFT")
     scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 0)
@@ -553,11 +546,6 @@ function ErzbaroneUI.Config:RegisterSettingsPanel()
                 hdrControls.hdrfactor = control
             elseif setting.kind == "emoteBinding" then
                 control = CreateEmoteBindingButton(content, setting[2], setting[3])
-            elseif setting.kind == "neutralDecorations" then
-                control = CreateSettingCheckbox(content, setting[1], setting[2], setting[3], nil,
-                    function() return neutralSetting:GetValue() end,
-                    function(value) neutralSetting:SetValue(value) end)
-                neutralSetting:SetValueChangedCallback(function() control:Refresh() end)
             elseif setting[5] then
                 control = CreateSettingDropdown(content, setting[1], setting[2], setting[3], setting[4], setting[5])
             else

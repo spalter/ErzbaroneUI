@@ -17,7 +17,6 @@ The addon is available on CurseForge too, search for `ErzbaroneUI` or [on their 
 - Auto sell grey items
 - Auto repair
 - Optional vignette effect
-- Optional neutral grey decorative frame artwork (disabled by default; requires a UI reload)
 - HDR options
 - Five second rule timer on the player mana bar
 - Optional swing timer spark on the player power bar for melee and ranged fighters

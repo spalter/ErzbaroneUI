@@ -120,41 +120,6 @@ C_CVar = {
 }
 Settings.RegisterCanvasLayoutCategory = function() return { GetID = function() return 1 end } end
 Settings.RegisterAddOnCategory = function() end
-Settings.VarType = { Boolean = "boolean" }
-Settings.CommitFlag = { Apply = "apply", UIReload = "reload" }
-local registeredSetting
-Settings.RegisterAddOnSetting = function(category, variable, key, values, variableType, name, default)
-    assert(variable == "ERZBARONEUI_NEUTRAL_DECORATIONS" and key == "neutralDecorations")
-    assert(variableType == Settings.VarType.Boolean and name == "Neutral Frame Artwork")
-    if values[key] == nil then values[key] = default end
-    local setting = { flags = {}, values = values, key = key }
-    function setting:SetCommitFlags(...)
-        for _, flag in ipairs({ ... }) do self.flags[flag] = true end
-    end
-    function setting:GetValue()
-        if self.pending ~= nil then return self.pending end
-        return self.values[self.key]
-    end
-    function setting:SetValue(value)
-        assert(self.flags[Settings.CommitFlag.Apply], "Value must be staged until Apply")
-        if value == self.values[self.key] then self.pending = nil else self.pending = value end
-        if self.callback then self.callback() end
-    end
-    function setting:SetValueChangedCallback(callback) self.callback = callback end
-    function setting:Discard()
-        self.pending = nil
-        if self.callback then self.callback() end
-    end
-    function setting:Apply()
-        if self.pending == nil then return false end
-        self.values[self.key] = self.pending
-        self.pending = nil
-        if self.callback then self.callback() end
-        return self.flags[Settings.CommitFlag.UIReload]
-    end
-    registeredSetting = setting
-    return setting
-end
 ErzbaroneUI.StatusBars = { GetTextureOptions = function() return {} end }
 local emoteUpdates = 0
 ErzbaroneUI.Emotes = {
@@ -208,31 +173,8 @@ for _, control in ipairs({ slider.parent, lastLeftControl }) do
         and control:GetTop() <= -scroll.scrollOffset,
         "The last controls of both columns must be visible when scrolled to the bottom")
 end
-local neutralDecorations = assert(frames.ErzbaroneUISetting_neutralDecorations)
-assert(not neutralDecorations.checked, "Neutral artwork must be opt-in")
-assert(registeredSetting.flags[Settings.CommitFlag.Apply] and registeredSetting.flags[Settings.CommitFlag.UIReload],
-    "Neutral artwork must use Blizzard's Apply and UI reload flags")
-neutralDecorations:SetChecked(true)
-neutralDecorations.scripts.OnClick(neutralDecorations)
-assert(not ErzbaroneUISettings.neutralDecorations and registeredSetting.pending == true,
-    "Selecting the theme must stage it without saving or reloading")
-neutralDecorations:SetChecked(false)
-neutralDecorations.scripts.OnClick(neutralDecorations)
-assert(registeredSetting.pending == nil and not registeredSetting:Apply(),
-    "Reverting the checkbox before Apply must not request a reload")
-neutralDecorations:SetChecked(true)
-neutralDecorations.scripts.OnClick(neutralDecorations)
-registeredSetting:Discard()
-assert(not neutralDecorations.checked and not ErzbaroneUISettings.neutralDecorations,
-    "Discarding changes must restore the checkbox and saved setting")
-neutralDecorations:SetChecked(true)
-neutralDecorations.scripts.OnClick(neutralDecorations)
-assert(registeredSetting:Apply() and ErzbaroneUISettings.neutralDecorations,
-    "Applying the enabled theme must save it and request a UI reload")
-neutralDecorations:SetChecked(false)
-neutralDecorations.scripts.OnClick(neutralDecorations)
-assert(registeredSetting:Apply() and not ErzbaroneUISettings.neutralDecorations,
-    "Applying the disabled theme must save it and request a UI reload")
+assert(frames.ErzbaroneUISetting_neutralDecorations == nil,
+    "Removed neutral artwork must not appear in the settings panel")
 local minimalistObjectives = assert(frames.ErzbaroneUISetting_minimalistObjectives)
 assert(not minimalistObjectives.checked, "Minimalist objectives must be opt-in")
 minimalistObjectives:SetChecked(true)
@@ -373,13 +315,13 @@ ErzbaroneUISettings.emoteFontSize = nil
 ErzbaroneUISettings.microMenuPosition = nil
 ErzbaroneUISettings.nameplateHealth = nil
 ErzbaroneUISettings.minimalistObjectives = nil
-ErzbaroneUISettings.neutralDecorations = nil
+ErzbaroneUISettings.neutralDecorations = true
 ErzbaroneUI.Config:Initialize()
 assert(ErzbaroneUISettings.emoteFontSize == 12, "Missing font size must default to the existing text size")
 assert(ErzbaroneUISettings.microMenuPosition == "bottomLeft", "Missing menu position must default to left of gryphons")
 assert(ErzbaroneUISettings.nameplateHealth == "off", "Missing enemy nameplate setting must default to disabled")
 assert(ErzbaroneUISettings.minimalistObjectives == false, "Missing minimalist tracker setting must default to disabled")
-assert(ErzbaroneUISettings.neutralDecorations == false, "Missing neutral artwork setting must default to disabled")
+assert(ErzbaroneUISettings.neutralDecorations == nil, "Obsolete neutral artwork setting must be cleared")
 ErzbaroneUI.Config.Setup = nativeSetup
 
 print("config_test.lua: all assertions passed")
