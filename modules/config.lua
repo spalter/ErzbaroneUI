@@ -23,7 +23,7 @@ local defaults = {
     worldMapLevels = false,
     unitFrameTexture = "classic",
     castBarTexture = "classic",
-    nameplateHealth = false,
+    nameplateHealth = "off",
     swingTimer = false,
     unitClassColors = true,
     hideBagNames = true,
@@ -63,6 +63,10 @@ function ErzbaroneUI.Config:Initialize()
     ErzbaroneUISettings = ErzbaroneUISettings or {}
 
     ResetDamageTextScale()
+
+    if type(ErzbaroneUISettings.nameplateHealth) == "boolean" then
+        ErzbaroneUISettings.nameplateHealth = ErzbaroneUISettings.nameplateHealth and "always" or "off"
+    end
 
     for key, value in pairs(defaults) do
         if ErzbaroneUISettings[key] == nil then
@@ -134,9 +138,10 @@ local SECTIONS = {
             { "unitClassColors", "Class Colored Health Bars",
                 "Colors the health bars of players in the player, target, focus and party frames by their class. Creatures tapped by someone else get a grey health bar.",
                 function() ErzbaroneUI.StatusBars:Update() end },
-            { "nameplateHealth", "Show Enemy Health on Nameplates",
-                "Displays the remaining health of attackable enemies as a compact number on their nameplates.",
-                function() ErzbaroneUI.Nameplates:Update() end },
+            { "nameplateHealth", "Nameplate Health",
+                "Displays the remaining health of attackable enemies as a compact number. In combat mode, all attackable nameplates show health while you are in combat, even for enemies you are not fighting.",
+                function() ErzbaroneUI.Nameplates:Update() end,
+                function() return { { "off", "Off" }, { "always", "Always" }, { "combat", "Only in combat" } } end },
             { "hideThreatGlow", "Hide Threat Glow",
                 "Hides the large red glow around the player, target and focus frames that shows while a creature is attacking you. The combat pulse on the player portrait and the attack icon stay visible.",
                 function() ErzbaroneUI.ThreatGlow:Update() end },

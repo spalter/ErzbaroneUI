@@ -23,7 +23,7 @@ The addon is available on CurseForge too, search for `ErzbaroneUI` or [on their 
 - Optional swing timer spark on the player power bar for melee and ranged fighters
 - Textured health and power bars on the unit frames (classic, smooth, skills or a custom `textures\statusbar` file), also selectable for the cast bars
 - Class colored health bars for players and grey health bars for creatures tapped by others
-- Optional compact remaining-health numbers on enemy nameplates (disabled by default)
+- Optional compact remaining-health numbers on enemy nameplates: off (default), always, or while the player is in combat (including nearby enemies not being fought)
 - Optionally hides the large threat glow around the player, target and focus frames
 - Cast count on action buttons (how often a mana spell can be cast with the current mana; capped at 127 while mana is protected by the client)
 - Red tint on action buttons while the target is out of range

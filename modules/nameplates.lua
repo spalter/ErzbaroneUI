@@ -44,9 +44,10 @@ local function HideHealthText(unit)
     end
 end
 
---- Displays abbreviated current health only for attackable units while the setting is enabled.
+--- Displays abbreviated current health for eligible attackable units.
 local function UpdateUnit(unit)
-    if not ErzbaroneUISettings.nameplateHealth then
+    local mode = ErzbaroneUISettings.nameplateHealth
+    if mode ~= "always" and (mode ~= "combat" or not UnitAffectingCombat("player")) then
         HideHealthText(unit)
         return
     end
@@ -65,7 +66,7 @@ local function UpdateUnit(unit)
     text:Show()
 end
 
---- Tracks visible nameplate units and refreshes their labels on health or faction changes.
+--- Tracks visible nameplate units and refreshes their labels on state changes.
 local function OnEvent(_, event, unit)
     if event == "NAME_PLATE_UNIT_ADDED" then
         activeUnits[unit] = true
@@ -73,6 +74,9 @@ local function OnEvent(_, event, unit)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then
         activeUnits[unit] = nil
         HideHealthText(unit)
+    elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED"
+        or (event == "UNIT_FLAGS" and unit == "player") then
+        ErzbaroneUI.Nameplates:Update()
     elseif activeUnits[unit] then
         UpdateUnit(unit)
     end
@@ -93,6 +97,9 @@ function ErzbaroneUI.Nameplates:Initialize()
         eventFrame:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
         eventFrame:RegisterEvent("UNIT_HEALTH")
         eventFrame:RegisterEvent("UNIT_FACTION")
+        eventFrame:RegisterEvent("UNIT_FLAGS")
+        eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+        eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
         eventFrame:SetScript("OnEvent", OnEvent)
     end
 

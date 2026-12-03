@@ -104,7 +104,7 @@ function CreateFrame(kind, name, parent, template)
     return frame
 end
 GameTooltip_Hide = function() end
-ErzbaroneUISettings = {}
+ErzbaroneUISettings = { nameplateHealth = "off" }
 local cvars = { HDROutput = "0", HDRFactor = "2.0" }
 local writes, failWrites = {}, false
 local panel
@@ -208,7 +208,6 @@ for _, control in ipairs({ slider.parent, lastLeftControl }) do
         and control:GetTop() <= -scroll.scrollOffset,
         "The last controls of both columns must be visible when scrolled to the bottom")
 end
-local nameplateHealth = frames.ErzbaroneUISetting_nameplateHealth
 local neutralDecorations = assert(frames.ErzbaroneUISetting_neutralDecorations)
 assert(not neutralDecorations.checked, "Neutral artwork must be opt-in")
 assert(registeredSetting.flags[Settings.CommitFlag.Apply] and registeredSetting.flags[Settings.CommitFlag.UIReload],
@@ -255,15 +254,6 @@ assert(not ErzbaroneUISettings.worldMapLevels and worldMapUpdates == 2, "Disabli
 assert(panel.event == "CVAR_UPDATE")
 assert(#writes == 0, "Opening settings must not change HDR CVars")
 assert(not checkbox.checked and slider.value == 2)
-assert(not nameplateHealth.checked, "Enemy nameplate health is disabled by default")
-nameplateHealth:SetChecked(true)
-nameplateHealth.scripts.OnClick(nameplateHealth)
-assert(ErzbaroneUISettings.nameplateHealth and nameplateUpdates == 1,
-    "Enabling enemy nameplate health saves the setting and refreshes the module")
-nameplateHealth:SetChecked(false)
-nameplateHealth.scripts.OnClick(nameplateHealth)
-assert(not ErzbaroneUISettings.nameplateHealth and nameplateUpdates == 2,
-    "Disabling enemy nameplate health saves the setting and refreshes the module")
 assert(slider.minimum == 1 and slider.maximum == 2 and slider.step == 0.01 and slider.obeyStep)
 checkbox:SetChecked(true)
 checkbox.scripts.OnClick(checkbox)
@@ -319,9 +309,25 @@ bindingButton.parent.scripts.OnShow(bindingButton.parent)
 assert(bindingButton.text == "Not bound", "Reopening settings must refresh removed bindings")
 
 local fontDropdown
+local nameplateDropdown
 for _, dropdown in ipairs(dropdowns) do
     if dropdown.parent.fontStrings[1].text == "Font Size" then fontDropdown = dropdown end
+    if dropdown.parent.fontStrings[1].text == "Nameplate Health" then nameplateDropdown = dropdown end
 end
+assert(nameplateDropdown, "Missing nameplate health dropdown")
+local healthOptions = {}
+nameplateDropdown.menu(nameplateDropdown, {
+    CreateRadio = function(_, label, isSelected, selectOption)
+        healthOptions[#healthOptions + 1] = { label = label, isSelected = isSelected, selectOption = selectOption }
+    end,
+})
+assert(#healthOptions == 3 and healthOptions[1].isSelected(), "Nameplate health starts off with three options")
+for index, value in ipairs({ "off", "always", "combat" }) do
+    healthOptions[index].selectOption()
+    assert(ErzbaroneUISettings.nameplateHealth == value and healthOptions[index].isSelected(),
+        "Selecting a nameplate health mode must save the preference")
+end
+assert(nameplateUpdates == 3, "Selecting a nameplate health mode refreshes visible plates")
 assert(fontDropdown, "Missing emote font-size dropdown")
 local radios = {}
 fontDropdown.menu(fontDropdown, {
@@ -356,6 +362,13 @@ ErzbaroneUI.Config.Setup = function() end
 ErzbaroneUI.Config:Initialize()
 assert(ErzbaroneUISettings.emoteFontSize == 24, "Initialization must preserve a saved font size")
 assert(ErzbaroneUISettings.microMenuPosition == "aboveBags", "Initialization must preserve a saved menu position")
+assert(ErzbaroneUISettings.nameplateHealth == "combat", "Initialization must preserve the combat mode")
+ErzbaroneUISettings.nameplateHealth = true
+ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.nameplateHealth == "always", "Previously enabled nameplate health stays enabled")
+ErzbaroneUISettings.nameplateHealth = false
+ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.nameplateHealth == "off", "Previously disabled nameplate health stays disabled")
 ErzbaroneUISettings.emoteFontSize = nil
 ErzbaroneUISettings.microMenuPosition = nil
 ErzbaroneUISettings.nameplateHealth = nil
@@ -364,7 +377,7 @@ ErzbaroneUISettings.neutralDecorations = nil
 ErzbaroneUI.Config:Initialize()
 assert(ErzbaroneUISettings.emoteFontSize == 12, "Missing font size must default to the existing text size")
 assert(ErzbaroneUISettings.microMenuPosition == "bottomLeft", "Missing menu position must default to left of gryphons")
-assert(not ErzbaroneUISettings.nameplateHealth, "Missing enemy nameplate setting must default to disabled")
+assert(ErzbaroneUISettings.nameplateHealth == "off", "Missing enemy nameplate setting must default to disabled")
 assert(ErzbaroneUISettings.minimalistObjectives == false, "Missing minimalist tracker setting must default to disabled")
 assert(ErzbaroneUISettings.neutralDecorations == false, "Missing neutral artwork setting must default to disabled")
 ErzbaroneUI.Config.Setup = nativeSetup
