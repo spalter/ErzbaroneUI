@@ -25,7 +25,7 @@ The addon is available on CurseForge too, search for `ErzbaroneUI` or [on their 
 - Class colored health bars for players and grey health bars for creatures tapped by others
 - Optional compact remaining-health numbers on enemy nameplates (disabled by default)
 - Optionally hides the large threat glow around the player, target and focus frames
-- Cast count on action buttons (how often a mana spell can be cast with the current mana)
+- Cast count on action buttons (how often a mana spell can be cast with the current mana; capped at 127 while mana is protected by the client)
 - Red tint on action buttons while the target is out of range
 - Hides the button column left of the chat window
 - Hides the chat tabs until the mouse is over the chat window

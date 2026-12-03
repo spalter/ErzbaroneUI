@@ -15,6 +15,9 @@ end
 
 local scans, actionReads, powerReads, costReads = 0, 0, 0, 0
 local mana = 100
+local maxMana = 100
+local secretMana = {}
+local manaIsSecret = false
 local button = { action = 1 }
 function button:CalculateAction()
     actionReads = actionReads + 1
@@ -43,11 +46,11 @@ function ErzbaroneUI.Utils:ForEachActionButton(callback)
 end
 function UnitPowerMax()
     powerReads = powerReads + 1
-    return 100
+    return maxMana
 end
 function UnitPower()
     powerReads = powerReads + 1
-    return mana
+    return manaIsSecret and secretMana or mana
 end
 function GetActionInfo(action)
     if action == 2 then return "macro", 42 end
@@ -170,5 +173,54 @@ frame:OnEvent("UNIT_AURA", "player")
 Tick()
 assert(label.shown and label.text == 5 and buttons[2].ErzbaroneUICastCount.text == 5,
     "Costs must be queried afresh each refresh, including previously free spells")
+
+local createdCurves = {}
+Enum = { LuaCurveType = { Linear = 0 } }
+function issecretvalue(value) return value == secretMana end
+C_CurveUtil = { CreateCurve = function()
+    local curve = { points = {} }
+    function curve:SetType(curveType) self.curveType = curveType end
+    function curve:AddPoint(x, y)
+        assert(#self.points < 256, "A cast count curve must not exceed WoW's 256-point limit")
+        self.points[#self.points + 1] = { x = x, y = y }
+    end
+    createdCurves[#createdCurves + 1] = curve
+    return curve
+end }
+function UnitPowerPercent(_, _, _, curve)
+    assert(curve.curveType == Enum.LuaCurveType.Linear, "The curve evaluator expects linear interpolation")
+    local percent = mana / maxMana
+    local previous = curve.points[1]
+    for i = 2, #curve.points do
+        local point = curve.points[i]
+        if percent < point.x then
+            return previous.y + (point.y - previous.y) * (percent - previous.x) / (point.x - previous.x)
+        end
+        previous = point
+    end
+    return previous.y
+end
+
+buttons = { button }
+spellCosts[123] = 100
+manaIsSecret = true
+maxMana = 12800
+for _, amount in ipairs({ 0, 99, 100, 101, 12699, 12700, 12799, 12800 }) do
+    mana = amount
+    castCount:Update()
+    assert(label.shown and label.text == math.min(math.floor(amount / 100), 127),
+        "Protected mana must give whole cast counts at thresholds and saturate safely")
+end
+assert(#createdCurves == 1, "Protected mana updates must reuse the cached curve")
+
+maxMana = 50100
+mana = maxMana
+castCount:Update()
+assert(#createdCurves == 2 and label.text == 127,
+    "A larger mana pool must rebuild the curve without exceeding the point limit")
+
+manaIsSecret = false
+castCount:Update()
+assert(label.text == 501, "Accessible mana counts must remain uncapped")
 
 print("castcount_test.lua: all assertions passed")

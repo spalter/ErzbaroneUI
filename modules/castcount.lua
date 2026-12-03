@@ -67,7 +67,8 @@ local function IsSecret(value)
 end
 
 -- Max mana and step curves are cached so counts still work while values are secret.
-local MAX_CURVE_STEPS = 500
+-- Each step needs two points plus the initial point; WoW allows at most 256 points.
+local MAX_CURVE_STEPS = math.floor((256 - 1) / 2)
 local cachedMaxMana = nil
 local curves = {}
 
