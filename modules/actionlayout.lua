@@ -522,12 +522,14 @@ local function GetBarGeometry()
     local bottom = (BACKGROUND_BOTTOM_OVERHANG - 2)
         * math.max(MainActionBar:GetScale(), bar3Shown and MultiBarBottomRight:GetScale() or 0)
     local rowY = math.max(mainHeight, rightHeight) + GAP
+    local hasStatusBar = false
     for _, bar in ipairs(GetStatusBars()) do
         if bar:IsShown() then
+            hasStatusBar = true
             rowY = rowY + bar:GetHeight() * bar:GetScale() - 1
         end
     end
-    return width, rowY + GAP, left, bottom, leftWidth, mainHeight, rightHeight
+    return width, rowY + (hasStatusBar and GAP or GAP / 2), left, bottom, leftWidth, mainHeight, rightHeight
 end
 
 --- Applies the compact action-bar layout or restores native visuals when disabled.
