@@ -17,6 +17,7 @@ end
 frame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == "ErzbaroneUI" then
         ErzbaroneUI.Config:Initialize()
+        ErzbaroneUI.AutoSpells:Initialize()
         ErzbaroneUI.Effects:UpdateVignette()
 
         SLASH_ERZBARONEUI1 = "/eui"

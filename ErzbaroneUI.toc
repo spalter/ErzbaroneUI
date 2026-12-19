@@ -9,6 +9,7 @@
 
 # Modules
 modules\config.lua
+modules\autospells.lua
 modules\effects.lua
 modules\fivesecondrule.lua
 modules\swingtimer.lua

@@ -139,6 +139,10 @@ ErzbaroneUI.WorldMap = {
     Update = function() worldMapUpdates = worldMapUpdates + 1 end,
 }
 local mainBarUpdates = 0
+local autoSpellUpdates = 0
+ErzbaroneUI.AutoSpells = {
+    Update = function() autoSpellUpdates = autoSpellUpdates + 1 end,
+}
 dofile(root .. "modules\\mainbar.lua")
 ErzbaroneUI.MainBar.Update = function() mainBarUpdates = mainBarUpdates + 1 end
 local primaryKey, secondaryKey
@@ -151,6 +155,15 @@ Settings.KEYBINDINGS_CATEGORY_ID = 99
 ErzbaroneUI.Config.Panel = nil
 ErzbaroneUI.Config:RegisterSettingsPanel()
 panel = ErzbaroneUI.Config.Panel
+local preventAutoSpells = assert(frames.ErzbaroneUISetting_preventAutoSpellPlacement)
+preventAutoSpells:SetChecked(true)
+preventAutoSpells.scripts.OnClick(preventAutoSpells)
+assert(ErzbaroneUISettings.preventAutoSpellPlacement and autoSpellUpdates == 1,
+    "Enabling prevention must save the preference and apply it immediately")
+preventAutoSpells:SetChecked(false)
+preventAutoSpells.scripts.OnClick(preventAutoSpells)
+assert(not ErzbaroneUISettings.preventAutoSpellPlacement and autoSpellUpdates == 2,
+    "Disabling prevention must request automatic placement")
 local checkbox = frames.ErzbaroneUISetting_HDROutput
 local slider = frames.ErzbaroneUIHDRFactorSlider
 local scroll = assert(frames.ErzbaroneUISettingsScrollFrame)
@@ -302,6 +315,8 @@ assert(mainBarUpdates == 3, "Selecting a position must request a layout update")
 local nativeSetup = ErzbaroneUI.Config.Setup
 ErzbaroneUI.Config.Setup = function() end
 ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.preventAutoSpellPlacement == false,
+    "Initialization must preserve explicitly disabled prevention")
 assert(ErzbaroneUISettings.emoteFontSize == 24, "Initialization must preserve a saved font size")
 assert(ErzbaroneUISettings.microMenuPosition == "aboveBags", "Initialization must preserve a saved menu position")
 assert(ErzbaroneUISettings.nameplateHealth == "combat", "Initialization must preserve the combat mode")
@@ -312,11 +327,14 @@ ErzbaroneUISettings.nameplateHealth = false
 ErzbaroneUI.Config:Initialize()
 assert(ErzbaroneUISettings.nameplateHealth == "off", "Previously disabled nameplate health stays disabled")
 ErzbaroneUISettings.emoteFontSize = nil
+ErzbaroneUISettings.preventAutoSpellPlacement = nil
 ErzbaroneUISettings.microMenuPosition = nil
 ErzbaroneUISettings.nameplateHealth = nil
 ErzbaroneUISettings.minimalistObjectives = nil
 ErzbaroneUISettings.neutralDecorations = true
 ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.preventAutoSpellPlacement == true,
+    "Missing prevention preference must default to enabled")
 assert(ErzbaroneUISettings.emoteFontSize == 12, "Missing font size must default to the existing text size")
 assert(ErzbaroneUISettings.microMenuPosition == "bottomLeft", "Missing menu position must default to left of gryphons")
 assert(ErzbaroneUISettings.nameplateHealth == "off", "Missing enemy nameplate setting must default to disabled")

@@ -13,6 +13,7 @@ local defaults = {
     rangeTint = true,
     fadeRightBars = true,
     compactMainBar = false,
+    preventAutoSpellPlacement = true,
     microMenuPosition = "bottomLeft",
     hideChatButtons = true,
     chatToCorner = true,
@@ -171,6 +172,9 @@ local SECTIONS = {
         column = 2,
         title = "Action Bars",
         settings = {
+            { "preventAutoSpellPlacement", "Prevent Automatic Spell Placement",
+                "Enabled by default. Stops the game adding spells to action bars when learning spells or switching specs. Keeps manual placement and separate per-spec layouts. Does not recover already overwritten slots. Disabling allows automatic spell placement again.",
+                function() ErzbaroneUI.AutoSpells:Update() end },
             { "compactMainBar", "Improved Layout (Experimental)",
                 "Disabled by default. Uses custom secure action bars, arranges the status bars and positions the menu at runtime. Does not create, select or save Edit Mode profiles, or change chat, buffs or unit-frame settings. Disabling restores the native bars. Changes wait until combat ends.",
                 function() ErzbaroneUI.MainBar:Update() end },
