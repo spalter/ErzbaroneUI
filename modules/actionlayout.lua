@@ -10,6 +10,8 @@ local CAST_BAR_GAP = 32
 local customBarsApplied = false
 local hookedFrames = {}
 local customBars = {}
+local fadeTargets
+local fadeRegions
 local originalContainers = {}
 local originalSelections = {}
 local originalDividers = {}
@@ -232,6 +234,7 @@ local function RestoreCustomBars()
         bar:Hide()
     end
     customBarsApplied = false
+    fadeTargets, fadeRegions = nil, nil
 end
 
 --- Restores all action, status, auxiliary and cast bar visuals and anchors.
@@ -254,6 +257,33 @@ local function RestoreVisuals()
         SetPoints(bar, state.points)
     end
     originalStatusBars = {}
+    ErzbaroneUI.BarFade:UpdateMainBars()
+end
+
+--- Returns non-overlapping fade targets and the regions that bound the applied layout.
+function ErzbaroneUI.ActionLayout:GetFadeTargets()
+    if not customBarsApplied then
+        return nil
+    end
+    if not fadeTargets then
+        fadeTargets = {
+            customBars[1], customBars[2], customBars[3],
+            -- The containers animate their own alpha when swapping XP, reputation and honor.
+            StatusTrackingBarManager,
+            MainActionBar.EndCaps.LeftEndCap, MainActionBar.EndCaps.RightEndCap,
+            StanceBar, PetActionBar, MainMenuBarVehicleLeaveButton,
+        }
+        fadeRegions = {
+            customBars[1], customBars[2], customBars[3],
+            MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer,
+            MainActionBar.EndCaps.LeftEndCap, MainActionBar.EndCaps.RightEndCap,
+            MainActionBar.ActionBarPageNumber,
+            -- Native auxiliary frames can move in combat; these anchors stay with the buttons.
+            auxiliaryAnchors[StanceBar], auxiliaryAnchors[PetActionBar],
+            MainMenuBarVehicleLeaveButton,
+        }
+    end
+    return fadeTargets, fadeRegions
 end
 
 --- Creates secure custom bar frames that reuse Blizzard's action buttons.
@@ -543,7 +573,7 @@ function ErzbaroneUI.ActionLayout:Update()
         return true
     end
     if not MainActionBar or not MultiBarBottomLeft or not MultiBarBottomRight
-        or not MainStatusTrackingBarContainer or not SecondaryStatusTrackingBarContainer
+        or not StatusTrackingBarManager or not MainStatusTrackingBarContainer or not SecondaryStatusTrackingBarContainer
         or not MainActionBar.EndCaps or not MainActionBar.EndCaps.LeftEndCap or not MainActionBar.EndCaps.RightEndCap
         or not MainActionBar.ActionBarPageNumber then
         return ReportError("The Forever action/status bars are missing. The layout was not changed.")
@@ -598,6 +628,7 @@ function ErzbaroneUI.ActionLayout:Update()
     end
     ApplyAuxiliaryBars(left, top)
     ApplyCastBar(top)
+    ErzbaroneUI.BarFade:UpdateMainBars()
     lastError = nil
     return true
 end

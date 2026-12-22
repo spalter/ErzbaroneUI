@@ -9,6 +9,7 @@ local BAR_NAMES = { "MultiBarRight", "MultiBarLeft" }
 
 local FADE_SPEED = 6 -- alpha per second
 local HIDDEN_ALPHA = 0
+local MAIN_HOVER_MARGIN = 8
 
 local updater = CreateFrame("Frame")
 local currentAlpha = 1
@@ -17,6 +18,11 @@ local originalSlotArt = {}
 local hookedButtons = {}
 local warnedSlotArt = {}
 local readySlotArt = {}
+local mainTargets
+local mainRegions
+local mainOriginalAlpha = {}
+local currentMainAlpha = 1
+local wasOnTaxi
 
 --- Keeps textured slots visible after native artwork updates while mouseover fading is enabled.
 local function ApplySlotArt(button)
@@ -115,7 +121,7 @@ local function ShouldShow(hovered)
 end
 
 --- Fades the right-side bars toward their hover-dependent target alpha.
-local function OnUpdate(_, elapsed)
+local function UpdateRightBars(elapsed)
     local shown, hovered = UpdateBars()
     if not shown then
         return
@@ -132,6 +138,98 @@ local function OnUpdate(_, elapsed)
         currentAlpha = math.max(target, currentAlpha - FADE_SPEED * elapsed)
     end
     SetBarsAlpha(currentAlpha)
+end
+
+--- Tests one padded rectangle around the visible compact block, even at zero alpha.
+local function IsMainGroupHovered(onTaxi)
+    local left, bottom, right, top
+    for _, region in ipairs(mainRegions) do
+        if region:IsVisible() and (region ~= MainMenuBarVehicleLeaveButton or onTaxi) then
+            local x1, y1, x2, y2 = region:GetLeft(), region:GetBottom(), region:GetRight(), region:GetTop()
+            if x1 and y1 and x2 and y2 then
+                local scale = region:GetEffectiveScale()
+                left = math.min(left or x1 * scale, x1 * scale)
+                bottom = math.min(bottom or y1 * scale, y1 * scale)
+                right = math.max(right or x2 * scale, x2 * scale)
+                top = math.max(top or y2 * scale, y2 * scale)
+            end
+        end
+    end
+    if not left then
+        return false, false
+    end
+    local x, y = GetCursorPosition()
+    local margin = MAIN_HOVER_MARGIN * UIParent:GetEffectiveScale()
+    return true, x >= left - margin and x <= right + margin
+        and y >= bottom - margin and y <= top + margin
+end
+
+local function SetMainBarsAlpha(onTaxi)
+    for _, frame in ipairs(mainTargets) do
+        local alpha = mainOriginalAlpha[frame]
+        -- The same button exits vehicles; only its taxi landing function joins the fade.
+        if frame ~= MainMenuBarVehicleLeaveButton or onTaxi then
+            alpha = alpha * currentMainAlpha
+        end
+        frame:SetAlpha(alpha)
+    end
+end
+
+--- Updates independently hovered groups without changing protected layout or visibility.
+local function OnUpdate(_, elapsed)
+    if ErzbaroneUISettings.fadeRightBars then
+        UpdateRightBars(elapsed)
+    end
+    if mainTargets then
+        local onTaxi = UnitOnTaxi("player")
+        local shown, hovered = IsMainGroupHovered(onTaxi)
+        if not shown then
+            return
+        end
+        local target = ShouldShow(hovered) and 1 or HIDDEN_ALPHA
+        local changed = currentMainAlpha ~= target
+        if changed then
+            if currentMainAlpha < target then
+                currentMainAlpha = math.min(target, currentMainAlpha + FADE_SPEED * elapsed)
+            else
+                currentMainAlpha = math.max(target, currentMainAlpha - FADE_SPEED * elapsed)
+            end
+        end
+        if changed or onTaxi ~= wasOnTaxi then SetMainBarsAlpha(onTaxi) end
+        wasOnTaxi = onTaxi
+    end
+end
+
+local function UpdateUpdater()
+    updater:SetScript("OnUpdate", (ErzbaroneUISettings.fadeRightBars or mainTargets) and OnUpdate or nil)
+end
+
+--- Synchronizes compact-layout targets without restarting an existing fade on relayout.
+function ErzbaroneUI.BarFade:UpdateMainBars()
+    local targets, regions
+    if ErzbaroneUISettings.zenMode and ErzbaroneUISettings.compactMainBar then
+        targets, regions = ErzbaroneUI.ActionLayout:GetFadeTargets()
+    end
+    if targets ~= mainTargets then
+        for frame, alpha in pairs(mainOriginalAlpha) do
+            frame:SetAlpha(alpha)
+        end
+        mainOriginalAlpha = {}
+        mainTargets, mainRegions = targets, regions
+        currentMainAlpha = 1
+        wasOnTaxi = nil
+        for _, frame in ipairs(mainTargets or {}) do
+            mainOriginalAlpha[frame] = frame:GetAlpha()
+        end
+    end
+    UpdateUpdater()
+end
+
+function ErzbaroneUI.BarFade:UpdateZenMode()
+    self:UpdateMainBars()
+    ErzbaroneUI.Objectives:UpdateFade()
+    local checkbox = _G.ErzbaroneUISetting_zenMode
+    if checkbox then checkbox:Refresh() end
 end
 
 --- Enables or disables the mouseover fade based on the current setting.
@@ -155,14 +253,23 @@ function ErzbaroneUI.BarFade:Update()
         end
     end
     SetBarsAlpha(1)
-    if ErzbaroneUISettings.fadeRightBars then
-        updater:SetScript("OnUpdate", OnUpdate)
-    else
-        updater:SetScript("OnUpdate", nil)
-    end
+    self:UpdateZenMode()
 end
 
---- Applies the current right-bar fade setting.
+--- Adds the player-menu shortcut once and applies the current action-bar fade settings.
 function ErzbaroneUI.BarFade:Initialize()
+    if not self.Initialized then
+        self.Initialized = true
+        Menu.ModifyMenu("MENU_UNIT_SELF", function(_, rootDescription)
+            if not ErzbaroneUISettings.compactMainBar and not ErzbaroneUISettings.minimalistObjectives then return end
+            rootDescription:CreateDivider()
+            rootDescription:CreateCheckbox("ErzbaroneUI: Zen Mode", function()
+                return ErzbaroneUISettings.zenMode == true
+            end, function()
+                ErzbaroneUISettings.zenMode = not ErzbaroneUISettings.zenMode
+                self:UpdateZenMode()
+            end)
+        end)
+    end
     self:Update()
 end

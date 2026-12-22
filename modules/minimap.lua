@@ -182,11 +182,13 @@ local function SetButtonAlpha(button, alpha)
     end
 end
 
---- Sets the alpha of each minimap button controlled by the fade feature.
+--- Sets the alpha of minimap buttons and text without changing their native visibility settings.
 local function SetButtonsAlpha(alpha, hasInvites)
     SetButtonAlpha(MinimapCluster.Tracking, alpha)
     SetButtonAlpha(GameTimeFrame, hasInvites and 1 or alpha)
     SetButtonAlpha(AddonCompartmentFrame, alpha)
+    SetButtonAlpha(TimeManagerClockButton, alpha)
+    SetButtonAlpha(MinimapCluster.MinimapContainer.PlayerCoords, alpha)
 end
 
 --- Returns whether a button currently has its dropdown menu open.
@@ -194,7 +196,7 @@ local function IsMenuOpen(button)
     return button and button.IsMenuOpen and button:IsMenuOpen()
 end
 
---- Buttons stay visible while the minimap or a button is hovered, a dropdown is open or Edit Mode is active.
+--- Buttons and text stay visible while hovered, a dropdown is open or Edit Mode is active.
 local function ShouldShowButtons()
     if MinimapCluster.MinimapContainer:IsMouseOver() then
         return true
@@ -205,9 +207,12 @@ local function ShouldShowButtons()
     if IsMenuOpen(MinimapCluster.Tracking.Button) or IsMenuOpen(AddonCompartmentFrame) then
         return true
     end
+    local playerCoords = MinimapCluster.MinimapContainer.PlayerCoords
     return MinimapCluster.Tracking:IsMouseOver()
         or (GameTimeFrame and GameTimeFrame:IsMouseOver())
         or (AddonCompartmentFrame and AddonCompartmentFrame:IsMouseOver())
+        or (TimeManagerClockButton and TimeManagerClockButton:IsMouseOver())
+        or (playerCoords and playerCoords:IsMouseOver())
 end
 
 --- Updates minimap button alpha while preserving visibility for pending invites.

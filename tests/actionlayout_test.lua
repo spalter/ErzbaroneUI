@@ -10,10 +10,15 @@ local function Forbidden()
 end
 
 local combat = false
+local onTaxi = false
+function UnitOnTaxi() return onTaxi end
 local nativeSetup = false
 local SecureAttribute
 local timers, hooks, events, callbacks, createdFrames, messages
 local editModeActive = false
+local mouseX, mouseY = 0, 1000
+function GetCursorPosition() return mouseX, mouseY end
+function GetCursorInfo() return nil end
 local protectedFields = { numRows = true, numButtonsShowable = true, isHorizontal = true, noSpacers = true,
     systemInfo = true, snappedToFrame = true, oldGridSettings = true, bar = true,
     container = true, index = true, commandName = true }
@@ -69,6 +74,9 @@ local function Frame(name)
         if left and bottom then return left + self.width / 2, bottom + self.height / 2 end
     end
     function frame:GetAlpha() return self.alpha end
+    function frame:GetEffectiveAlpha()
+        return self.alpha * (self.parent and self.parent:GetEffectiveAlpha() or 1)
+    end
     function frame:GetParent() return self.parent end
     function frame:IsMouseOver() return self.hovered or false end
     function frame:IsMouseEnabled() return self.mouseEnabled end
@@ -372,8 +380,14 @@ local function Setup(deferInitialization)
             end
         end
     end
+    StatusTrackingBarManager = Frame("statusManager")
+    StatusTrackingBarManager.parent = UIParent
+    StatusTrackingBarManager.GetExpectedWidth = Forbidden
+    StatusTrackingBarManager.UpdateBarsShown = function() end
+    StatusTrackingBarManager.CheckForLayoutChange = function() end
     MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer = Frame("mainStatus"), Frame("secondaryStatus")
     for _, bar in ipairs({ MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer }) do
+        bar.parent = StatusTrackingBarManager
         bar.protected = false
         bar.width, bar.height = 1000, 17
         bar.BarFrameTexture = Frame("statusTexture")
@@ -392,8 +406,6 @@ local function Setup(deferInitialization)
         bar.ClearAllPointsBase, bar.SetPointBase = bar.ClearAllPoints, bar.SetPoint
         bar.ClearAllPoints, bar.SetPoint = Forbidden, Forbidden
     end
-    StatusTrackingBarManager = { GetExpectedWidth = Forbidden, UpdateBarsShown = function() end,
-        CheckForLayoutChange = function() end }
     MicroMenuContainer, MicroMenu, BagsBar = Frame("MicroMenuContainer"), Frame("MicroMenu"), Frame("BagsBar")
     MicroMenuContainer.parent = UIParent
     MicroMenu.parent = MicroMenuContainer
@@ -412,6 +424,7 @@ local function Setup(deferInitialization)
     nativeSetup = false
     dofile(root .. "modules\\utils.lua")
     dofile(root .. "modules\\rangetint.lua")
+    dofile(root .. "modules\\barfade.lua")
     dofile(root .. "modules\\actionlayout.lua")
     dofile(root .. "modules\\mainbar.lua")
     ErzbaroneUI.MainBar:Initialize()
@@ -451,6 +464,7 @@ print = function(message) table.insert(messages, message) end
 ErzbaroneUISettings = { compactMainBar = false }
 Setup()
 Equal(ErzbaroneUIMainSecureBar, nil, "Disabled option does not create bars")
+Equal(ErzbaroneUI.ActionLayout:GetFadeTargets(), nil, "Native layout must not expose fade targets")
 ErzbaroneUISettings.compactMainBar = true
 ErzbaroneUI.MainBar:Update()
 Flush()
@@ -458,6 +472,20 @@ AssertCustomShape()
 Equal(ErzbaroneUILayout, legacyState, "Legacy profile state is ignored")
 local customMainBar = ErzbaroneUIMainSecureBar
 local customBar2, customBar3 = ErzbaroneUIBottomLeftSecureBar, ErzbaroneUIBottomRightSecureBar
+local fadeTargets, fadeRegions = ErzbaroneUI.ActionLayout:GetFadeTargets()
+local expectedFadeTargets = {
+    [customMainBar] = true, [customBar2] = true, [customBar3] = true,
+    [StatusTrackingBarManager] = true,
+    [MainActionBar.EndCaps.LeftEndCap] = true, [MainActionBar.EndCaps.RightEndCap] = true,
+    [StanceBar] = true, [PetActionBar] = true, [MainMenuBarVehicleLeaveButton] = true,
+}
+Equal(#fadeTargets, 9, "Include the optional landing control without interfering with native tracking-container alpha")
+for _, target in ipairs(fadeTargets) do
+    assert(expectedFadeTargets[target], "Fade must exclude native ancestors and possession controls")
+    expectedFadeTargets[target] = nil
+end
+Equal(next(expectedFadeTargets), nil, "Every intended fade target must be included")
+Equal(fadeRegions[8], MainActionBar.ActionBarPageNumber, "Hover bounds must include the protruding page controls")
 local function AssertMainBarFrameFollowsCustomBar()
     Equal(MainActionBar:GetNumPoints(), customMainBar:GetNumPoints())
     for index = 1, customMainBar:GetNumPoints() do
@@ -1062,6 +1090,113 @@ MicroMenu:SetAlpha(1)
 updater.OnUpdate(updater, 1)
 Equal(BagsBar:GetAlpha(), 0, "Native alpha changes must not reveal idle bags")
 Equal(MicroMenu:GetAlpha(), 0, "Native alpha changes must not reveal the idle menu")
+ErzbaroneUISettings.zenMode = true
+MainStatusTrackingBarContainer:SetAlpha(0.7)
+ErzbaroneUI.BarFade:UpdateMainBars()
+local fadeUpdater
+for _, frame in ipairs(createdFrames) do
+    if frame.OnUpdate and frame ~= updater then fadeUpdater = frame end
+end
+assert(fadeUpdater, "Bottom fade updater must start for the applied layout")
+fadeUpdater.OnUpdate(fadeUpdater, 0.125)
+Equal(customMainBar:GetAlpha(), 0.25, "Applied custom bars must fade")
+Equal(MainStatusTrackingBarContainer:GetEffectiveAlpha(), 0.175, "Tracking containers must inherit the fade")
+Equal(MainStatusTrackingBarContainer:GetAlpha(), 0.7, "Hover fading must leave Blizzard's own transition alpha untouched")
+Notify()
+Equal(customMainBar:GetAlpha(), 0.25, "Layout notifications must preserve an in-progress fade")
+combat = true
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+for _, frame in ipairs(fadeTargets) do
+    if frame ~= MainMenuBarVehicleLeaveButton then
+        Equal(frame:GetAlpha(), 0, "Combat alone must not reveal any bottom fade target")
+    end
+end
+for _, bar in ipairs({ StanceBar, PetActionBar }) do
+    Equal(bar.actionButtons[1]:GetEffectiveAlpha(), 0, "Stance/shapeshift and pet buttons must share the bottom-bar fade")
+    Equal(bar:IsShown(), true, "Fading must preserve native stance and pet visibility")
+end
+for _, container in ipairs({ MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer }) do
+    container:SetAlpha(0)
+    container:Hide()
+    container:Show()
+    container:SetAlpha(1)
+    fadeUpdater.OnUpdate(fadeUpdater, 1)
+    Equal(container:GetEffectiveAlpha(), 0, "Native XP/honor fade-in completion must not reveal either hidden tracking row")
+    Equal(container:GetAlpha(), 1, "The next native bar swap must see its own completed fade-in alpha")
+    Equal(container:GetParent(), StatusTrackingBarManager, "Bar swaps must retain the native manager parent")
+end
+for _, bar in ipairs({ StanceBar, PetActionBar }) do
+    local originalPoints = bar.points
+    bar.points = { { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", 5, 500 } }
+    hooks[bar].SetPointBase(bar)
+    bar:UpdateGridLayout()
+    mouseX, mouseY = bar.actionButtons[1]:GetCenter()
+    local scale = bar.actionButtons[1]:GetEffectiveScale()
+    mouseX, mouseY = mouseX * scale, mouseY * scale
+    fadeUpdater.OnUpdate(fadeUpdater, 1)
+    Equal(bar:GetAlpha(), 1, "Hovering anchored stance/pet buttons must reveal them despite native combat movement")
+    Equal(customMainBar:GetAlpha(), 1, "Hovering stance/pet buttons must reveal the entire bottom group")
+    bar.actionButtons[1]:Click("LeftButton", false)
+    Equal(bar.actionButtons[1].clicked, true, "Faded stance/pet buttons must retain their native combat clicks")
+    mouseX, mouseY = 0, 1000
+    fadeUpdater.OnUpdate(fadeUpdater, 1)
+    Equal(bar:GetAlpha(), 0, "Leaving the expanded hover area must hide stance/pet bars again")
+    bar.points = originalPoints
+end
+mouseX, mouseY = PetActionBar.actionButtons[1]:GetCenter()
+local petScale = PetActionBar.actionButtons[1]:GetEffectiveScale()
+mouseX, mouseY = mouseX * petScale, mouseY * petScale
+PetActionBar.shown = false
+PetActionBar.OnHide(PetActionBar)
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+Equal(PetActionBar:IsShown(), false, "Hover fading must not show a dismissed pet bar")
+Equal(customMainBar:GetAlpha(), 0, "A dismissed pet bar must not enlarge the hover area")
+PetActionBar.shown = true
+PetActionBar.OnShow(PetActionBar)
+Equal(PetActionBar:GetAlpha(), 0, "A pet bar appearing in combat must inherit the existing hidden alpha")
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+Equal(PetActionBar:GetAlpha(), 1, "A newly shown pet bar must be reachable through the shared hover area")
+mouseX, mouseY = customMainBar:GetCenter()
+mouseX, mouseY = mouseX * customMainBar:GetEffectiveScale(), mouseY * customMainBar:GetEffectiveScale()
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+Equal(customMainBar:GetAlpha(), 1, "Mouseover must reveal transparent protected bars in combat")
+Equal(MainStatusTrackingBarContainer:GetEffectiveAlpha(), 1, "Hover must reveal XP after its native transition")
+Equal(SecondaryStatusTrackingBarContainer:GetEffectiveAlpha(), 1, "Hover must reveal the second tracking row after its transition")
+customMainBar.actionButtons[1]:Click("LeftButton", false)
+Equal(customMainBar.actionButtons[1].lastClick.action, 1, "Faded bars must retain native combat clicks")
+for _, frame in ipairs({ MainActionBar, PossessActionBar,
+    MainMenuBarVehicleLeaveButton, PlayerCastingBarFrame }) do
+    Equal(frame:GetAlpha(), 1, "Bottom fading must not affect native ancestors, possession/vehicle controls or the cast bar")
+end
+local landing = MainMenuBarVehicleLeaveButton
+local landingPoints, landingShown, landingClick = landing.points, landing.shown, landing.OnClick
+onTaxi, landing.shown = true, true
+landing.OnShow(landing)
+mouseX, mouseY = 0, 1000
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+Equal(landing:GetAlpha(), 0, "The native landing button must join the hidden group during flight")
+landing.points = { { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", 1000, 700 } }
+mouseX, mouseY = landing:GetCenter()
+local landingScale = landing:GetEffectiveScale()
+mouseX, mouseY = mouseX * landingScale, mouseY * landingScale
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+Equal(landing:GetAlpha(), 1, "Hovering the actual landing button must reveal it despite native combat movement")
+Equal(customMainBar:GetAlpha(), 1, "Hovering the landing button must reveal the bottom group")
+Equal(landing.OnClick, landingClick, "Landing must retain Blizzard's original click handler")
+landing.clicked = false
+landing:Click("LeftButton", false)
+Equal(landing.clicked, true, "Landing clicks must still work while the group is faded in")
+mouseX, mouseY = 0, 1000
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+onTaxi = false
+fadeUpdater.OnUpdate(fadeUpdater, 0)
+Equal(landing:GetAlpha(), 1, "Normal vehicle-exit alpha must be restored as soon as the flight ends")
+landing.points, landing.shown = landingPoints, landingShown
+Equal(BagsBar:GetAlpha(), 0, "Bottom hover must not reveal bags")
+Equal(MicroMenu:GetAlpha(), 0, "Bottom hover must not reveal the micro menu")
+mouseX, mouseY = 0, 1000
+fadeUpdater.OnUpdate(fadeUpdater, 1)
+combat = false
 local bagButton = Frame("bagButton")
 bagButton.hovered = true
 BagsBar.children = { bagButton }
@@ -1110,6 +1245,7 @@ combat = true
 hooks[StatusTrackingBarManager].UpdateBarsShown()
 Notify()
 Equal(ErzbaroneUI.MainBar.PendingUpdate, true)
+status:SetAlpha(0.4)
 ErzbaroneUISettings.compactMainBar = false
 ErzbaroneUI.MainBar:Update()
 Equal(customMainBar:IsShown(), true, "Disabling waits until combat ends")
@@ -1119,6 +1255,14 @@ regen.OnEvent(regen, "PLAYER_REGEN_ENABLED")
 Flush()
 Equal(ErzbaroneUI.MainBar.PendingUpdate, false)
 Equal(customMainBar:IsShown(), false)
+Equal(ErzbaroneUI.ActionLayout:GetFadeTargets(), nil, "Restored layout must release fade targets")
+Equal(customMainBar:GetAlpha(), 1, "Restoring the layout must reset custom-container alpha")
+Equal(StatusTrackingBarManager:GetAlpha(), 1, "Restoring the layout must restore the status manager alpha")
+Equal(MainStatusTrackingBarContainer:GetAlpha(), 0.4, "Restoring the layout must not overwrite an in-progress native fade")
+Equal(MainActionBar.EndCaps.LeftEndCap:GetAlpha(), 1, "Restoring the layout must restore gryphon alpha")
+Equal(StanceBar:GetAlpha(), 1, "Restoring the layout must restore stance/shapeshift alpha")
+Equal(PetActionBar:GetAlpha(), 1, "Restoring the layout must restore pet alpha")
+Equal(fadeUpdater.OnUpdate, nil, "Restoring the layout must stop the bottom fade updater")
 AssertNativeCastBar()
 for _, bar in ipairs({ StanceBar, PetActionBar, PossessActionBar, MainMenuBarVehicleLeaveButton }) do
     for _, button in ipairs(bar.actionButtons or {}) do

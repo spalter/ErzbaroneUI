@@ -139,6 +139,10 @@ ErzbaroneUI.WorldMap = {
     Update = function() worldMapUpdates = worldMapUpdates + 1 end,
 }
 local mainBarUpdates = 0
+local mainFadeUpdates = 0
+ErzbaroneUI.BarFade = {
+    UpdateZenMode = function() mainFadeUpdates = mainFadeUpdates + 1 end,
+}
 local autoSpellUpdates = 0
 ErzbaroneUI.AutoSpells = {
     Update = function() autoSpellUpdates = autoSpellUpdates + 1 end,
@@ -155,6 +159,16 @@ Settings.KEYBINDINGS_CATEGORY_ID = 99
 ErzbaroneUI.Config.Panel = nil
 ErzbaroneUI.Config:RegisterSettingsPanel()
 panel = ErzbaroneUI.Config.Panel
+local zenMode = assert(frames.ErzbaroneUISetting_zenMode)
+assert(not zenMode.checked, "Zen Mode must be opt-in")
+zenMode:SetChecked(true)
+zenMode.scripts.OnClick(zenMode)
+assert(ErzbaroneUISettings.zenMode and mainFadeUpdates == 1,
+    "Enabling Zen Mode must save and apply the shared option")
+zenMode:SetChecked(false)
+zenMode.scripts.OnClick(zenMode)
+assert(not ErzbaroneUISettings.zenMode and mainFadeUpdates == 2,
+    "Disabling Zen Mode must request alpha restoration")
 local preventAutoSpells = assert(frames.ErzbaroneUISetting_preventAutoSpellPlacement)
 preventAutoSpells:SetChecked(true)
 preventAutoSpells.scripts.OnClick(preventAutoSpells)
@@ -315,6 +329,7 @@ assert(mainBarUpdates == 3, "Selecting a position must request a layout update")
 local nativeSetup = ErzbaroneUI.Config.Setup
 ErzbaroneUI.Config.Setup = function() end
 ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.zenMode == false, "Initialization must preserve disabled Zen Mode")
 assert(ErzbaroneUISettings.preventAutoSpellPlacement == false,
     "Initialization must preserve explicitly disabled prevention")
 assert(ErzbaroneUISettings.emoteFontSize == 24, "Initialization must preserve a saved font size")
@@ -331,6 +346,7 @@ ErzbaroneUISettings.preventAutoSpellPlacement = nil
 ErzbaroneUISettings.microMenuPosition = nil
 ErzbaroneUISettings.nameplateHealth = nil
 ErzbaroneUISettings.minimalistObjectives = nil
+ErzbaroneUISettings.zenMode = nil
 ErzbaroneUISettings.neutralDecorations = true
 ErzbaroneUI.Config:Initialize()
 assert(ErzbaroneUISettings.preventAutoSpellPlacement == true,
@@ -339,6 +355,22 @@ assert(ErzbaroneUISettings.emoteFontSize == 12, "Missing font size must default 
 assert(ErzbaroneUISettings.microMenuPosition == "bottomLeft", "Missing menu position must default to left of gryphons")
 assert(ErzbaroneUISettings.nameplateHealth == "off", "Missing enemy nameplate setting must default to disabled")
 assert(ErzbaroneUISettings.minimalistObjectives == false, "Missing minimalist tracker setting must default to disabled")
+assert(ErzbaroneUISettings.zenMode == false, "Missing Zen Mode preference must default to disabled")
+ErzbaroneUISettings.zenMode = true
+ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.zenMode == true, "Initialization must preserve enabled Zen Mode")
+for _, enabled in ipairs({ false, true }) do
+    ErzbaroneUISettings.zenMode = nil
+    ErzbaroneUISettings.fadeMainBars = enabled
+    ErzbaroneUI.Config:Initialize()
+    assert(ErzbaroneUISettings.zenMode == enabled and ErzbaroneUISettings.fadeMainBars == nil,
+        "The old bottom-bar autohide preference must migrate to Zen Mode and be removed")
+end
+ErzbaroneUISettings.zenMode = false
+ErzbaroneUISettings.fadeMainBars = true
+ErzbaroneUI.Config:Initialize()
+assert(ErzbaroneUISettings.zenMode == false and ErzbaroneUISettings.fadeMainBars == nil,
+    "An explicit Zen Mode choice must take precedence over a stale legacy preference")
 assert(ErzbaroneUISettings.neutralDecorations == nil, "Obsolete neutral artwork setting must be cleared")
 ErzbaroneUI.Config.Setup = nativeSetup
 

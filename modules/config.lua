@@ -13,6 +13,7 @@ local defaults = {
     rangeTint = true,
     fadeRightBars = true,
     compactMainBar = false,
+    zenMode = false,
     preventAutoSpellPlacement = true,
     microMenuPosition = "bottomLeft",
     hideChatButtons = true,
@@ -34,6 +35,7 @@ local defaults = {
 
 --- Saved settings of removed features
 local OBSOLETE_SETTINGS = {
+    "fadeMainBars",
     "showErzbaroneUIFlag",
     "raidStylePartyFrames",
     "editModeLayout",
@@ -64,6 +66,10 @@ function ErzbaroneUI.Config:Initialize()
     ErzbaroneUISettings = ErzbaroneUISettings or {}
 
     ResetDamageTextScale()
+
+    if ErzbaroneUISettings.zenMode == nil then
+        ErzbaroneUISettings.zenMode = ErzbaroneUISettings.fadeMainBars
+    end
 
     if type(ErzbaroneUISettings.nameplateHealth) == "boolean" then
         ErzbaroneUISettings.nameplateHealth = ErzbaroneUISettings.nameplateHealth and "always" or "off"
@@ -178,6 +184,9 @@ local SECTIONS = {
             { "compactMainBar", "Improved Layout (Experimental)",
                 "Disabled by default. Uses custom secure action bars, arranges the status bars and positions the menu at runtime. Does not create, select or save Edit Mode profiles, or change chat, buffs or unit-frame settings. Disabling restores the native bars. Changes wait until combat ends.",
                 function() ErzbaroneUI.MainBar:Update() end },
+            { "zenMode", "Zen Mode",
+                "Disabled by default. Auto-hides the Improved Layout action bars and the Minimalist Objective Tracker when enabled. Hovering the bars' general area reveals the bars; hovering the custom tracker reveals the tracker independently. Includes stance/pet bars, XP/reputation/honor bars, gryphons and the early-landing button during taxi flights. Hovering the landing button also reveals the bars; regular vehicle-exit controls stay unchanged. Edit Mode keeps both areas visible; dragging actions and hovering spell flyouts keep the bars visible. Does not enable either improvement or affect Blizzard's tracker, right-side bars or the minimap. Quick toggle: right-click your player portrait and select ErzbaroneUI: Zen Mode. Switching works immediately, including in combat.",
+                function() ErzbaroneUI.BarFade:UpdateZenMode() end },
             { "microMenuPosition", "Micro Menu Position",
                 "Places the micro menu left of the bags (the previous experimental layout position), left of the gryphons to leave the screen corner available for chat, or above the bags. Only applies while Improved Layout (Experimental) is enabled. Changes wait until combat ends.",
                 function() ErzbaroneUI.MainBar:Update() end,
@@ -223,7 +232,7 @@ local SECTIONS = {
                 "Removes the header above the minimap, moves the minimap up and places tracking, calendar, mail and addon buttons on its border. The server time is shown inside the minimap and the zone name appears while hovering it.",
                 function() ErzbaroneUI.Minimap:Update() end },
             { "fadeMinimapButtons", "Show Buttons on Mouseover",
-                "Hides the tracking, calendar and addon buttons until you move your mouse over the minimap. The calendar stays visible while you have pending invites.",
+                "Hides the tracking, calendar and addon buttons, plus the clock and player coordinates when enabled, until you move your mouse over the minimap. The calendar stays visible while you have pending invites.",
                 function() ErzbaroneUI.Minimap:Update() end },
         },
     },
@@ -241,7 +250,7 @@ local SECTIONS = {
         title = "Objectives",
         settings = {
             { "minimalistObjectives", "Minimalist Objective Tracker",
-                "Uses muted warm grey, emphasized quest titles and darker warm grey objectives with their existing shadows, without levels, dashes, section banners or action buttons. Hover anywhere in a quest entry to brighten its title and objectives; click to open its quest-log details, or Shift-click to untrack it. Automatically shown objectives may remain visible. Keeps dynamic timers, progress bars and widgets. Use bags or action bars for quest items and spells where available. Disable this option temporarily for tracker-only actions or quest offers. Disabling restores Blizzard's tracker. Setting changes wait until combat ends.",
+                "Replaces Blizzard's tracker with a compact list of watched normal and campaign quests, without section headers or their spacing. Warm grey titles and objectives brighten on hover. Click anywhere in a quest entry to open its quest-log details, or Shift-click to untrack it. Scroll over the list if it overflows. This first version shows quest objective text and ready/complete/failed states only: no world quests, scenarios, battleground objectives, achievements, timers, progress bars, special widgets, quest offers or quest-item buttons. Use bags or action bars for quest items where available. Disable this option manually whenever you need Blizzard's full tracker; there is no automatic fallback. Setting changes wait until combat ends.",
                 function() ErzbaroneUI.Objectives:Update() end },
         },
     },
